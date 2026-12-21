@@ -171,3 +171,20 @@ export async function generateJson<T>(o: Omit<GenerateOptions, "json">): Promise
     return parseJson<T>(second);
   }
 }
+
+/** Health check: calls Gemini directly (no fallback) and reports which models answer. */
+export async function checkGemini(): Promise<{ configured: boolean; results: { model: string; ok: boolean; detail: string }[] }> {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return { configured: false, results: [] };
+  const models = (process.env.GEMINI_MODELS || "gemini-2.5-flash,gemini-2.5-flash-lite").split(",").map((m) => m.trim()).filter(Boolean);
+  const results = [];
+  for (const model of models) {
+    try {
+      const text = await geminiOnce(model, key, { system: "You are a health check.", prompt: "Reply with the single word OK.", timeoutMs: 20_000 });
+      results.push({ model, ok: true, detail: text.trim().slice(0, 40) });
+    } catch (e: any) {
+      results.push({ model, ok: false, detail: String(e?.message ?? e).slice(0, 200) });
+    }
+  }
+  return { configured: true, results };
+}
