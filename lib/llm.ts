@@ -109,7 +109,7 @@ async function generateInner(o: GenerateOptions): Promise<string> {
   const errors: string[] = [];
   const key = process.env.GEMINI_API_KEY;
   if (key) {
-    const models = (process.env.GEMINI_MODELS || "gemini-2.5-flash,gemini-2.5-flash-lite").split(",").map((m) => m.trim()).filter(Boolean);
+    const models = (process.env.GEMINI_MODELS || "gemini-3.5-flash,gemini-3-flash,gemini-3.5-flash-lite").split(",").map((m) => m.trim()).filter(Boolean);
     for (const model of models) {
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
@@ -176,7 +176,7 @@ export async function generateJson<T>(o: Omit<GenerateOptions, "json">): Promise
 export async function checkGemini(): Promise<{ configured: boolean; results: { model: string; ok: boolean; detail: string }[] }> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return { configured: false, results: [] };
-  const models = (process.env.GEMINI_MODELS || "gemini-2.5-flash,gemini-2.5-flash-lite").split(",").map((m) => m.trim()).filter(Boolean);
+  const models = (process.env.GEMINI_MODELS || "gemini-3.5-flash,gemini-3-flash,gemini-3.5-flash-lite").split(",").map((m) => m.trim()).filter(Boolean);
   const results = [];
   for (const model of models) {
     try {
