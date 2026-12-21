@@ -264,6 +264,10 @@ export async function tickSite(site: Site, deadline: number, opts: { force?: boo
       const c = await todayCounts(site.id);
       const hour = new Date().getUTCHours();
       if (!force) {
+        if (room?.paused || !site.enabled) {
+          out.note = "paused";
+          break;
+        }
         if (c.published >= site.postsPerDay) {
           out.note = "daily target reached";
           break;
