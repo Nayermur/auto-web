@@ -224,6 +224,7 @@ export const SITES: Site[] = [
       { name: "Bon Appétit", url: "https://www.bonappetit.com/feed/rss" },
       { name: "Atlas Obscura", url: "https://www.atlasobscura.com/feeds/latest", filter: "food|dish|cook|eat|restaurant|recipe|drink|cuisine|bread|cheese|fruit|spice|chef|tea|coffee|wine|beer|kitchen" },
       { name: "Taste", url: "https://tastecooking.com/feed/" },
+      { name: "Wikipedia", url: "wikipedia:food" },
     ],
     workers: [
       { name: "Tara", role: "scout", title: "Scout" },

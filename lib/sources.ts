@@ -1,5 +1,6 @@
 import { XMLParser } from "fast-xml-parser";
 import type { Site, Source } from "./sites";
+import { FOOD_TOPICS, isWikipedia, wikipediaItems, wikipediaText } from "./wikipedia";
 
 export interface FeedItem {
   title: string;
@@ -81,11 +82,12 @@ async function fetchFeed(src: Source): Promise<FeedItem[]> {
 }
 
 /** Fresh items from all of a site's feeds, newest first, deduplicated by title. */
-export async function fetchSiteItems(site: Site, maxAgeHours = 72): Promise<{ items: FeedItem[]; errors: string[] }> {
+export async function fetchSiteItems(site: Site, used: Set<string> = new Set(), maxAgeHours = 72): Promise<{ items: FeedItem[]; errors: string[] }> {
   const errors: string[] = [];
   const results = await Promise.all(
     site.sources.map(async (s) => {
       try {
+        if (s.url === "wikipedia:food") return await wikipediaItems(FOOD_TOPICS, used);
         return await fetchFeed(s);
       } catch (e: any) {
         errors.push(`${s.name}: ${e.message}`);
@@ -111,6 +113,7 @@ export async function fetchSiteItems(site: Site, maxAgeHours = 72): Promise<{ it
 
 /** Downloads a page and returns its readable article text (best effort). */
 export async function fetchArticleText(url: string): Promise<string> {
+  if (isWikipedia(url)) return wikipediaText(url);
   try {
     const res = await fetch(url, { headers: { "User-Agent": UA }, redirect: "follow", signal: AbortSignal.timeout(20_000) });
     if (!res.ok) return "";

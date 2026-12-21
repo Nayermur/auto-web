@@ -65,7 +65,7 @@ export async function research(site: Site, item: { title: string; feed: string; 
     system: persona(
       site,
       "researcher",
-      "Your job: read the source and extract the facts our writer may use. Extract ONLY what the source text states: names, titles, dates, numbers, platforms, quotes (with who said them), what happened and what happens next. Never add outside knowledge. Mark rumours, leaks and reports as such inside the fact (e.g. 'According to a report by X, ...'). Fail the story if the source is too thin for a 600-word article, is an ad/sponsored post/deal, is behind a paywall stub, or the headline is not supported by the text.",
+      "Your job: read the source and extract the facts our writer may use. Extract ONLY what the source text states: names, titles, dates, numbers, platforms, quotes (with who said them), what happened and what happens next. Never add outside knowledge. Mark rumours, leaks and reports as such inside the fact (e.g. 'According to a report by X, ...'). For encyclopedia sources (Wikipedia), extract facts for a feature: origin, history, regional variations, ingredients, technique, cultural role, interesting specifics. Fail the story if the source is too thin for a 600-word article, is an ad/sponsored post/deal, is behind a paywall stub, or the headline is not supported by the text.",
     ),
     prompt: `Headline: ${item.title}\nPublication: ${item.feed}\nLink: ${item.link}\n\nSource text:\n"""${source.slice(0, 11_000)}"""\n\nReturn JSON: {"verdict":"pass"|"fail","facts":["<one fact per item, specific>", "..."],"context":"<2-3 sentences of background that the source itself gives, or empty>","concerns":"<what is uncertain or why it fails, or empty>"}. When passing give 6 to 14 facts.`,
     temperature: 0.1,
@@ -95,7 +95,7 @@ export async function write(
   const rev = revision
     ? `\n\nTHIS IS A REVISION. Your previous draft:\nTITLE: ${revision.previous.title}\nDEK: ${revision.previous.dek}\nBODY:\n${revision.previous.body_md}\n\nThe editor asks you to fix:\n${revision.feedback}\nRewrite the full article with every fix applied.`
     : "";
-  const res = await generateJson<any>({
+  const ask = (extra = "") => generateJson<any>({
     system: persona(
       site,
       "writer",
@@ -110,20 +110,31 @@ export async function write(
 - Never mention AI, models, the newsroom team, "verified facts", or how the article was written.
 - Do NOT add a sources section; it is added automatically.`,
     ),
-    prompt: `Today's brief: ${input.brief}\n\nSource headline: ${input.headline}\nOur angle: ${input.angle}\nType: ${input.kind}\n\nVerified facts:\n- ${input.facts.join("\n- ")}\n\nContext from the source: ${input.context || "(none)"}${rev}\n\nReturn JSON: {"title":"<headline, max 14 words, specific, no clickbait>","dek":"<one-sentence summary under the headline, max 30 words>","body_md":"<the article in Markdown, without the title>","category":"<one of: ${site.categories.join(", ")}>","tags":["<3-6 short topic tags>"]}`,
+    prompt: `Today's brief: ${input.brief}\n\nSource headline: ${input.headline}\nOur angle: ${input.angle}\nType: ${input.kind}\n\nVerified facts:\n- ${input.facts.join("\n- ")}\n\nContext from the source: ${input.context || "(none)"}${rev}\n\nReturn JSON: {"title":"<headline, max 14 words, specific, no clickbait>","dek":"<one-sentence summary under the headline, max 30 words>","body_md":"<the article in Markdown, without the title>","category":"<one of: ${site.categories.join(", ")}>","tags":["<3-6 short topic tags>"]}${extra}`,
     temperature: 0.75,
     timeoutMs: 120_000,
   });
+  const parse = (res: any): Draft => {
   const v = Array.isArray(res) ? res[0] : res?.article ?? res;
-  const draft: Draft = {
+  return {
     title: String(v?.title ?? "").trim(),
     dek: String(v?.dek ?? "").trim(),
     body_md: String(v?.body_md ?? v?.body ?? "").trim(),
     category: site.categories.includes(v?.category) ? v.category : site.categories[0],
     tags: Array.isArray(v?.tags) ? v.tags.map((t: any) => String(t).replace(/^#/, "").trim()).filter(Boolean).slice(0, 6) : [],
   };
-  const words = draft.body_md.split(/\s+/).length;
-  if (!draft.title || words < 450) throw new Error(`Writer returned a too-short article (${words} words); retrying`);
+  };
+  const count = (d: Draft) => d.body_md.split(/\s+/).filter(Boolean).length;
+  let draft = parse(await ask());
+  if (draft.title && count(draft) < 550) {
+    // Too short: ask once more to expand with more of the facts and context.
+    const longer = parse(
+      await ask(`\n\nIMPORTANT: Your first draft was only ${count(draft)} words. Write 700-950 words: add a "Key details" section with a bulleted list of the specifics, explain the background from the context, and add a section on what it means for readers. Use only the facts given.`),
+    );
+    if (count(longer) > count(draft)) draft = longer;
+  }
+  const words = count(draft);
+  if (!draft.title || words < 400) throw new Error(`Writer returned a too-short article (${words} words); retrying`);
   return draft;
 }
 

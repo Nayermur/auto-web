@@ -5,7 +5,7 @@ import { ROLES, SITES, getSite, worker, type AgentRole, type Site } from "./site
 import { fetchArticleText, fetchSiteItems } from "./sources";
 
 export const ACTIVE = ["researching", "writing", "editing", "publishing"] as const;
-const MAX_REJECTS_PER_DAY = 4;
+const MAX_REJECTS_PER_DAY = 6;
 const MAX_ATTEMPTS = 3;
 
 // ---------- office state helpers ----------
@@ -25,7 +25,7 @@ async function setStatus(id: number, status: string, extra: Record<string, unkno
   const keys = Object.keys(extra);
   const sets = keys.map((k, i) => `${k} = $${i + 3}`);
   await sql().query(
-    `UPDATE articles SET status=$2, attempts=0, stage_started_at=now(), updated_at=now()${sets.length ? ", " + sets.join(", ") : ""} WHERE id=$1`,
+    `UPDATE articles SET status=$2, attempts=0, error=NULL, stage_started_at=now(), updated_at=now()${sets.length ? ", " + sets.join(", ") : ""} WHERE id=$1`,
     [id, status, ...keys.map((k) => {
       const v = extra[k];
       return v !== null && typeof v === "object" && !Array.isArray(v) ? JSON.stringify(v) : Array.isArray(v) && k !== "tags" ? JSON.stringify(v) : v;
@@ -94,10 +94,10 @@ async function stepScout(site: Site): Promise<boolean> {
   const w = worker(site, "scout");
   const brief = await getBrief(site);
   await setAgent(site.id, "scout", "working", `Reading ${site.sources.length} news feeds`);
-  const { items, errors } = await fetchSiteItems(site);
+  const used = await sql().query(`SELECT source_url FROM articles WHERE site=$1 AND source_url IS NOT NULL ORDER BY id DESC LIMIT 1000`, [site.id]);
+  const usedSet = new Set<string>(used.map((r: any) => r.source_url));
+  const { items, errors } = await fetchSiteItems(site, usedSet);
   if (errors.length) await log(site.id, "scout", `Some feeds failed: ${errors.join("; ")}`, "warn");
-  const used = await sql().query(`SELECT source_url FROM articles WHERE site=$1 AND source_url IS NOT NULL ORDER BY id DESC LIMIT 500`, [site.id]);
-  const usedSet = new Set(used.map((r: any) => r.source_url));
   const fresh = items.filter((i) => !usedSet.has(i.link));
   if (!fresh.length) {
     await setAgent(site.id, "scout", "idle", "No new stories in the feeds; will check again soon");
@@ -202,7 +202,7 @@ async function stepPublish(site: Site, a: ArticleRow) {
   const body = draft.body_md.replace(/\n#+\s*(sources?|references)\b[\s\S]*$/i, "").trim();
   await sql().query(
     `UPDATE articles SET status='published', title=$2, dek=$3, body_md=$4, slug=$5, meta_description=$6, tags=$7, category=$8,
-       word_count=$9, seo_title=$10, published_at=now(), updated_at=now(), stage_started_at=now(), attempts=0 WHERE id=$1`,
+       word_count=$9, seo_title=$10, published_at=now(), updated_at=now(), stage_started_at=now(), attempts=0, error=NULL WHERE id=$1`,
     [a.id, draft.title, draft.dek, body, slug, meta.meta_description, meta.tags, meta.category, body.split(/\s+/).length, meta.seo_title],
   );
   try {
