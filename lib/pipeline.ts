@@ -25,7 +25,7 @@ async function setStatus(id: number, status: string, extra: Record<string, unkno
   const keys = Object.keys(extra);
   const sets = keys.map((k, i) => `${k} = $${i + 3}`);
   await sql().query(
-    `UPDATE articles SET status=$2, attempts=0, error=NULL, stage_started_at=now(), updated_at=now()${sets.length ? ", " + sets.join(", ") : ""} WHERE id=$1`,
+    `UPDATE articles SET status=$2, attempts=0${"error" in extra ? "" : ", error=NULL"}, stage_started_at=now(), updated_at=now()${sets.length ? ", " + sets.join(", ") : ""} WHERE id=$1`,
     [id, status, ...keys.map((k) => {
       const v = extra[k];
       return v !== null && typeof v === "object" && !Array.isArray(v) ? JSON.stringify(v) : Array.isArray(v) && k !== "tags" ? JSON.stringify(v) : v;
