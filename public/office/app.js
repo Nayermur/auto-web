@@ -15,7 +15,7 @@ const ago = (iso) => {
   if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
   return `${Math.floor(s / 86400)}d ago`;
 };
-const hhmm = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const hhmm = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
 
 let state = null;
 let filter = "all";
@@ -45,11 +45,24 @@ function placeTags(stageEl, key, names, tags) {
       els[k] = el;
     }
   }
-  for (const t of tags) {
+  // Stack tags that would overlap so every name stays readable.
+  const sw = stageEl.clientWidth || 1, sh = stageEl.clientHeight || 1;
+  const placed = [];
+  const sorted = [...tags].sort((a, b) => b.y - a.y);
+  for (const t of sorted) {
     const el = els[t.key];
     if (!el) continue;
-    el.style.left = `${(t.x * 100).toFixed(2)}%`;
-    el.style.top = `${(t.y * 100).toFixed(2)}%`;
+    const w = (el._w ||= el.offsetWidth || 40), h = (el._h ||= el.offsetHeight || 16);
+    const x = t.x * sw;
+    let y = t.y * sh;
+    for (let guard = 0; guard < 6; guard++) {
+      const hit = placed.find((p) => Math.abs(p.x - x) < (p.w + w) / 2 + 2 && Math.abs(p.y - y) < h + 1);
+      if (!hit) break;
+      y = hit.y - h - 2;
+    }
+    placed.push({ x, y, w });
+    el.style.left = `${((x / sw) * 100).toFixed(2)}%`;
+    el.style.top = `${((y / sh) * 100).toFixed(2)}%`;
     const cls = `tag ${t.status === "working" ? "working" : t.status === "error" ? "error" : ""}`;
     if (el.className !== cls) el.className = cls;
   }
