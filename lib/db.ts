@@ -53,6 +53,7 @@ const SCHEMA = [
    )`,
   `ALTER TABLE articles ADD COLUMN IF NOT EXISTS attempts int NOT NULL DEFAULT 0`,
   `ALTER TABLE articles ADD COLUMN IF NOT EXISTS seo_title text`,
+  `ALTER TABLE articles ADD COLUMN IF NOT EXISTS source_content text`,
   `CREATE UNIQUE INDEX IF NOT EXISTS articles_site_slug ON articles(site, slug) WHERE slug IS NOT NULL`,
   `CREATE INDEX IF NOT EXISTS articles_site_status ON articles(site, status)`,
   `CREATE INDEX IF NOT EXISTS articles_site_published ON articles(site, published_at DESC) WHERE status = 'published'`,
@@ -109,6 +110,7 @@ export interface ArticleRow {
   source_title: string | null;
   source_name: string | null;
   source_summary: string | null;
+  source_content: string | null;
   angle: string | null;
   kind: string | null;
   facts: string[] | null;

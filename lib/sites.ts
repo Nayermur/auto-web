@@ -218,10 +218,11 @@ export const SITES: Site[] = [
     office: { wallLeft: "#4f8a3a", wallRight: "#e07a3f", floorA: "#c9a87c", floorB: "#bf9c70", rug: "#d9622b" },
     sources: [
       { name: "Eater", url: "https://www.eater.com/rss/index.xml" },
-      { name: "Serious Eats", url: "https://www.seriouseats.com/feeds/all" },
+      { name: "The Guardian", url: "https://www.theguardian.com/food/rss" },
+      { name: "NPR", url: "https://feeds.npr.org/1053/rss.xml" },
       { name: "The Kitchn", url: "https://www.thekitchn.com/main.rss" },
       { name: "Bon Appétit", url: "https://www.bonappetit.com/feed/rss" },
-      { name: "Food52", url: "https://food52.com/blog.rss" },
+      { name: "Atlas Obscura", url: "https://www.atlasobscura.com/feeds/latest", filter: "food|dish|cook|eat|restaurant|recipe|drink|cuisine|bread|cheese|fruit|spice|chef|tea|coffee|wine|beer|kitchen" },
       { name: "Taste", url: "https://tastecooking.com/feed/" },
     ],
     workers: [

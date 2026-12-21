@@ -103,7 +103,8 @@ export async function write(
 - Use ONLY the verified facts and context given. Never invent names, numbers, dates, prices, quotes or details. If something is unknown, don't guess.
 - Write in your own words; do not copy sentences from the source.
 - Structure: a strong opening paragraph that gives the news (who/what/when), then 3-5 sections with short "## " headings, short paragraphs (2-4 sentences), and a closing section on what happens next or why it matters. Use a bulleted list where it genuinely helps (e.g. key details).
-- Length: 600-1000 words for news, 800-1200 for features.
+- Length: 650-1000 words for news, 800-1200 for features. Reach the length with real substance from the facts and context (background, details, what it means for readers), never with filler or speculation.
+- No speculation: do not guess motives, outcomes or "it appears/likely" claims that the facts do not support.
 - Attribute reporting naturally ("according to ${input.sourceName}", "X told Y"). Label rumours and leaks clearly.
 - No clickbait, no hype without facts, no emojis, no first person "I".
 - Never mention AI, models, the newsroom team, "verified facts", or how the article was written.
@@ -121,7 +122,8 @@ export async function write(
     category: site.categories.includes(v?.category) ? v.category : site.categories[0],
     tags: Array.isArray(v?.tags) ? v.tags.map((t: any) => String(t).replace(/^#/, "").trim()).filter(Boolean).slice(0, 6) : [],
   };
-  if (!draft.title || draft.body_md.split(/\s+/).length < 250) throw new Error("Writer returned an incomplete article");
+  const words = draft.body_md.split(/\s+/).length;
+  if (!draft.title || words < 450) throw new Error(`Writer returned a too-short article (${words} words); retrying`);
   return draft;
 }
 
@@ -148,7 +150,8 @@ export async function edit(site: Site, facts: string[], context: string, draft: 
 (3) clear structure with "## " headings and short paragraphs;
 (4) correct, natural English: no typos, grammar errors, repeated words or broken sentences;
 (5) rumours are labelled, reporting is attributed, tone is neutral and respectful;
-(6) no mention of AI, the team, "verified facts" or how it was written; no sources section (added automatically).
+(6) no mention of AI, the team, "verified facts" or how it was written; no sources section (added automatically);
+(7) no speculation or filler sentences; length at least 550 words.
 Score 1-10. Approve only if score >= ${minScore} and there are no factual problems.
 If you approve, also return the final copy-edited version: fix any small typos, grammar or flow problems yourself, without changing facts or meaning and without shortening it.
 If you do not approve, list each problem with the exact fix.`,

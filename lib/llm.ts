@@ -15,6 +15,29 @@ export interface GenerateOptions {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+// Rooms work in parallel inside one function run; keep the number of model calls in flight small
+// so per-minute rate limits are respected.
+const MAX_CONCURRENT = Number(process.env.LLM_CONCURRENCY || 2);
+let inFlight = 0;
+const waiting: (() => void)[] = [];
+async function withSlot<T>(fn: () => Promise<T>): Promise<T> {
+  if (inFlight >= MAX_CONCURRENT) await new Promise<void>((r) => waiting.push(r));
+  inFlight++;
+  try {
+    return await fn();
+  } finally {
+    inFlight--;
+    waiting.shift()?.();
+  }
+}
+
+/** Seconds the provider asked us to wait, if it said so. */
+function retryAfter(msg: string): number | null {
+  const m = msg.match(/retry (?:after|in) ([\d.]+)\s*s/i);
+  return m ? Math.ceil(Number(m[1])) : null;
+}
+let rotation = 0;
+
 class HttpError extends Error {
   constructor(message: string, public status: number) {
     super(message);
@@ -78,7 +101,11 @@ export function llmProvider(): string {
   return process.env.GEMINI_API_KEY ? "gemini" : "gateway";
 }
 
-export async function generate(o: GenerateOptions): Promise<string> {
+export function generate(o: GenerateOptions): Promise<string> {
+  return withSlot(() => generateInner(o));
+}
+
+async function generateInner(o: GenerateOptions): Promise<string> {
   const errors: string[] = [];
   const key = process.env.GEMINI_API_KEY;
   if (key) {
@@ -100,13 +127,22 @@ export async function generate(o: GenerateOptions): Promise<string> {
   }
   const token = await gatewayToken();
   if (token) {
-    const models = (process.env.LLM_MODEL || "google/gemini-2.5-flash,google/gemini-2.5-flash-lite").split(",").map((m) => m.trim()).filter(Boolean);
-    for (const model of models) {
-      try {
-        return await gatewayOnce(model, token, o);
-      } catch (e: any) {
-        errors.push(e.message);
+    const list = (process.env.LLM_MODEL || "google/gemini-2.5-flash,google/gemini-3-flash,google/gemini-2.5-flash-lite").split(",").map((m) => m.trim()).filter(Boolean);
+    // Start from a different model each call to spread load across per-model limits.
+    const start = rotation++ % list.length;
+    const models = [...list.slice(start), ...list.slice(0, start)];
+    for (let round = 0; round < 2; round++) {
+      let shortestWait = Infinity;
+      for (const model of models) {
+        try {
+          return await gatewayOnce(model, token, o);
+        } catch (e: any) {
+          errors.push(e.message.slice(0, 160));
+          if (e.status === 429) shortestWait = Math.min(shortestWait, retryAfter(e.message) ?? 20);
+        }
       }
+      if (shortestWait === Infinity || shortestWait > 50) break;
+      await sleep((shortestWait + 1) * 1000);
     }
   } else if (!key) {
     errors.push("No language model configured (set GEMINI_API_KEY or AI_GATEWAY_API_KEY)");

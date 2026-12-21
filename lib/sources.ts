@@ -7,6 +7,8 @@ export interface FeedItem {
   summary: string;
   published?: string;
   feed: string;
+  /** Full text when the feed carries the whole article (content:encoded). */
+  content?: string;
 }
 
 const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@" });
@@ -47,6 +49,7 @@ export function parseFeed(xml: string, feedName: string): FeedItem[] {
     summary: stripHtml(text(it.description) || text(it["content:encoded"])).slice(0, 700),
     published: it.pubDate ?? it["dc:date"],
     feed: feedName,
+    content: stripHtml(text(it["content:encoded"])).slice(0, 12_000) || undefined,
   }));
   const atom = toArray(doc?.feed?.entry).map((it: any) => {
     const links = toArray(it.link);
@@ -57,6 +60,7 @@ export function parseFeed(xml: string, feedName: string): FeedItem[] {
       summary: stripHtml(text(it.summary) || text(it.content)).slice(0, 700),
       published: it.published ?? it.updated,
       feed: feedName,
+      content: stripHtml(text(it.content)).slice(0, 12_000) || undefined,
     };
   });
   return [...rss, ...atom].filter((i) => i.title && /^https?:\/\//.test(i.link));

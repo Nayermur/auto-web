@@ -113,9 +113,9 @@ async function stepScout(site: Site): Promise<boolean> {
   }
   const item = fresh[pick.index];
   const rows = await sql().query(
-    `INSERT INTO articles (site, status, source_url, source_title, source_name, source_summary, angle, kind, sources)
-     VALUES ($1,'researching',$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
-    [site.id, item.link, item.title, item.feed, item.summary, pick.angle, pick.kind, JSON.stringify([{ name: item.feed, url: item.link }])],
+    `INSERT INTO articles (site, status, source_url, source_title, source_name, source_summary, source_content, angle, kind, sources)
+     VALUES ($1,'researching',$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+    [site.id, item.link, item.title, item.feed, item.summary, item.content ?? null, pick.angle, pick.kind, JSON.stringify([{ name: item.feed, url: item.link }])],
   );
   const id = rows[0].id as number;
   await log(site.id, "scout", `${w.name} picked "${item.title}" (${item.feed}). Angle: ${pick.angle}`, "info", id);
@@ -126,7 +126,10 @@ async function stepScout(site: Site): Promise<boolean> {
 async function stepResearch(site: Site, a: ArticleRow) {
   const w = worker(site, "researcher");
   await setAgent(site.id, "researcher", "working", `Reading the source: "${a.source_title}"`, a.id);
-  const text = await fetchArticleText(a.source_url!);
+  const page = await fetchArticleText(a.source_url!);
+  // Some sites block page downloads; many feeds carry the full article instead. Use the richer one.
+  const feedText = a.source_content ?? "";
+  const text = feedText.length > page.length ? feedText : page;
   await setAgent(site.id, "researcher", "working", `Checking facts in "${a.source_title}"`, a.id);
   const r = await research(site, { title: a.source_title!, feed: a.source_name!, link: a.source_url!, summary: a.source_summary ?? "" }, text);
   if (r.verdict !== "pass" || r.facts.length < 4) {
