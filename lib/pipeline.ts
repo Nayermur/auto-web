@@ -226,7 +226,7 @@ export async function tickSite(site: Site, deadline: number, opts: { force?: boo
   if (!(await acquireLease(site.id, 290))) return { ...out, note: "busy" };
   try {
     const room = (await sql().query(`SELECT paused, run_now FROM rooms WHERE site=$1`, [site.id]))[0];
-    const force = opts.force || room?.run_now;
+    let force = Boolean(opts.force || room?.run_now);
     if ((room?.paused || !site.enabled) && !force) return { ...out, note: "paused" };
 
     // Keep working while there is time left for one more step (~120 s worst case).
@@ -287,6 +287,8 @@ export async function tickSite(site: Site, deadline: number, opts: { force?: boo
         out.steps.push("error:scout");
       }
       if (room?.run_now) await sql().query(`UPDATE rooms SET run_now=false WHERE site=$1`, [site.id]);
+      // A manual "start now" starts exactly one article; after that the normal schedule applies.
+      if (started && force) force = false;
       if (!started) break;
     }
     return out;
